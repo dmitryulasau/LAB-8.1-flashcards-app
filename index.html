@@ -3,7 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Flashcards</title>
+    <title>StudyCards</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css" />
     <script src="storage.js" defer></script>
     <script src="app.js" defer></script>
@@ -12,62 +15,208 @@
     <a class="skip-link" href="#main">Skip to study area</a>
 
     <header class="app-header">
-      <h1>Flashcards</h1>
-      <button type="button" id="new-deck-btn" class="btn btn-primary">New Deck</button>
+      <h1 class="brand">
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="8" y="4" width="20" height="16" rx="3" fill="#a5b4fc" />
+          <rect x="4" y="11" width="20" height="16" rx="3" fill="#f5c94c" />
+          <path d="M8 17h12M8 22h8" stroke="#312e81" stroke-width="2" stroke-linecap="round" />
+        </svg>
+        StudyCards
+      </h1>
+      <label for="search-input" class="visually-hidden">Search cards in this deck</label>
+      <input type="search" id="search-input" placeholder="Search this deck (Ctrl+K)" />
     </header>
 
     <nav class="sidebar" aria-label="Decks">
-      <h2>Decks</h2>
+      <div class="sidebar-head">
+        <h2>Your decks</h2>
+        <button
+          type="button"
+          id="collapse-btn"
+          class="btn btn-quiet"
+          aria-expanded="true"
+          aria-label="Collapse sidebar"
+          title="Collapse sidebar"
+        >
+          «
+        </button>
+      </div>
       <ul id="deck-list" class="deck-list"></ul>
+      <button type="button" id="new-deck-btn" class="btn btn-accent" aria-label="New deck">
+        +<span class="label"> New deck</span>
+      </button>
     </nav>
 
     <main id="main" class="main" tabindex="-1">
       <div class="deck-header">
-        <h2 id="deck-title">No deck selected</h2>
-        <div id="deck-actions" class="deck-actions" hidden>
-          <button type="button" id="edit-deck-btn" class="btn">Edit Deck</button>
-          <button type="button" id="delete-deck-btn" class="btn">Delete Deck</button>
+        <div>
+          <h2 id="deck-title">No deck selected</h2>
+          <p id="deck-meta" class="muted"></p>
+        </div>
+        <div class="deck-actions">
+          <button type="button" id="edit-deck-btn" class="btn">Edit deck</button>
+          <button type="button" id="delete-deck-btn" class="btn btn-danger">Delete deck</button>
+          <button type="button" id="new-card-btn" class="btn btn-primary">+ New card</button>
         </div>
       </div>
 
       <div class="toolbar">
-        <label for="search-input" class="visually-hidden">Search cards</label>
-        <input type="search" id="search-input" placeholder="Search cards…" />
-        <button type="button" id="shuffle-btn" class="btn">Shuffle</button>
-        <button type="button" id="new-card-btn" class="btn btn-primary">New Card</button>
-      </div>
-      <p id="match-count" role="status"></p>
-
-      <section aria-label="Study card">
-        <p id="card-counter" class="card-counter"></p>
-        <button type="button" id="card" class="card" aria-describedby="card-hint">
-          <span class="card-inner">
-            <span class="card-face card-front" id="card-front"></span>
-            <span class="card-face card-back" id="card-back" aria-hidden="true"></span>
-          </span>
+        <div class="segmented" role="group" aria-label="Cards to study">
+          <button type="button" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" data-filter="due" aria-pressed="false">Due today</button>
+          <button type="button" data-filter="saved" aria-pressed="false">Saved</button>
+        </div>
+        <p id="card-counter" class="muted"></p>
+        <button type="button" id="shuffle-btn" class="btn btn-quiet">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m18 14 4 4-4 4" />
+            <path d="m18 2 4 4-4 4" />
+            <path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22" />
+            <path d="M2 6h1.972a4 4 0 0 1 3.6 2.2" />
+            <path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45" />
+          </svg>
+          Shuffle
         </button>
+      </div>
+      <p id="match-count" class="muted" role="status"></p>
+
+      <section id="study" class="study" aria-label="Study card">
+        <div class="stage">
+          <button type="button" id="card" class="card" aria-describedby="card-hint">
+            <span class="card-inner">
+              <span class="card-face card-front" id="card-front"><span class="card-text"></span></span>
+              <span class="card-face card-back" id="card-back" aria-hidden="true"><span class="card-text"></span></span>
+            </span>
+          </button>
+          <div class="card-tools">
+            <span id="card-actions" class="card-actions">
+              <button type="button" id="edit-card-btn" class="icon-btn" aria-label="Edit card" data-tip="Edit card">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"
+                  />
+                  <path d="m15 5 4 4" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                id="delete-card-btn"
+                class="icon-btn icon-danger"
+                aria-label="Delete card"
+                data-tip="Delete card"
+              >
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M10 11v6" />
+                  <path d="M14 11v6" />
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+                  <path d="M3 6h18" />
+                  <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                </svg>
+              </button>
+            </span>
+            <button
+              type="button"
+              id="star-btn"
+              class="icon-btn"
+              aria-pressed="false"
+              aria-label="Save card"
+              data-tip="Save card (S)"
+            >
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="fullscreen-btn"
+              class="icon-btn"
+              aria-label="Toggle fullscreen"
+              data-tip="Fullscreen"
+            >
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+                <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+                <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+                <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+              </svg>
+            </button>
+          </div>
+        </div>
         <p id="card-hint" class="visually-hidden">Press Enter or Space to flip.</p>
         <p id="card-status" class="visually-hidden" aria-live="polite"></p>
-        <div id="card-actions" class="card-actions" hidden>
-          <button type="button" id="edit-card-btn" class="btn">Edit Card</button>
-          <button type="button" id="delete-card-btn" class="btn">Delete Card</button>
+
+        <div class="controls">
+          <button type="button" id="prev-btn" class="btn">‹ Previous</button>
+          <button type="button" id="flip-btn" class="btn btn-primary">Flip card</button>
+          <button type="button" id="next-btn" class="btn">Next ›</button>
+        </div>
+
+        <div id="rating" class="rating" role="group" aria-label="How well did you know it?" hidden>
+          <button type="button" class="btn" data-rating="again">1 · Again<small></small></button>
+          <button type="button" class="btn" data-rating="hard">2 · Hard<small></small></button>
+          <button type="button" class="btn" data-rating="good">3 · Good<small></small></button>
+          <button type="button" class="btn" data-rating="easy">4 · Easy<small></small></button>
         </div>
       </section>
 
-      <div class="controls">
-        <button type="button" id="prev-btn" class="btn">Previous</button>
-        <button type="button" id="flip-btn" class="btn">Flip</button>
-        <button type="button" id="next-btn" class="btn">Next</button>
-      </div>
+      <p class="shortcuts muted">
+        <kbd>Space</kbd> flip <kbd>←</kbd><kbd>→</kbd> move <kbd>S</kbd> save <kbd>1</kbd>–<kbd>4</kbd> rate
+        <kbd>Esc</kbd> close
+      </p>
     </main>
 
-    <footer class="app-footer">
-      <p>Space: flip · ← →: previous / next · Enter: save · Esc: close dialog</p>
-    </footer>
+    <aside class="panel" aria-label="Learning dashboard">
+      <section class="box">
+        <h2>This session</h2>
+        <div
+          id="ring"
+          class="ring"
+          role="progressbar"
+          aria-label="Session progress"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        >
+          <span id="ring-text">0%</span>
+        </div>
+        <p id="session-note" class="session-note" role="status"></p>
+        <dl class="stats">
+          <div>
+            <dt>Reviewed</dt>
+            <dd id="stat-seen">0</dd>
+          </div>
+          <div>
+            <dt>Remaining</dt>
+            <dd id="stat-left">0</dd>
+          </div>
+          <div>
+            <dt>Due in all decks</dt>
+            <dd id="stat-due">0</dd>
+          </div>
+          <div>
+            <dt>Saved in this deck</dt>
+            <dd id="stat-saved">0</dd>
+          </div>
+        </dl>
+      </section>
+      <section class="box tip">
+        <h2>Study tip</h2>
+        <p id="tip"></p>
+      </section>
+    </aside>
+
+    <p id="toast" class="toast" role="status"></p>
+
+    <div id="deck-menu" class="menu" popover aria-label="Deck options">
+      <button type="button" id="menu-rename">Rename deck</button>
+      <button type="button" id="menu-delete" class="menu-danger">Delete deck</button>
+    </div>
 
     <dialog id="deck-dialog" aria-labelledby="deck-dialog-title">
       <form id="deck-form" novalidate>
-        <h2 id="deck-dialog-title">New Deck</h2>
+        <h2 id="deck-dialog-title">New deck</h2>
         <label for="deck-name">Deck name</label>
         <input type="text" id="deck-name" maxlength="60" autocomplete="off" aria-describedby="deck-error" autofocus />
         <p id="deck-error" class="error" role="alert"></p>
@@ -80,10 +229,10 @@
 
     <dialog id="card-dialog" aria-labelledby="card-dialog-title">
       <form id="card-form" novalidate>
-        <h2 id="card-dialog-title">New Card</h2>
-        <label for="front-input">Front</label>
+        <h2 id="card-dialog-title">New card</h2>
+        <label for="front-input">Front (question)</label>
         <textarea id="front-input" rows="3" aria-describedby="card-error" autofocus></textarea>
-        <label for="back-input">Back</label>
+        <label for="back-input">Back (answer)</label>
         <textarea id="back-input" rows="3" aria-describedby="card-error"></textarea>
         <p id="card-error" class="error" role="alert"></p>
         <div class="dialog-actions">
