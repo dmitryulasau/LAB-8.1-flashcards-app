@@ -2,19 +2,25 @@ const state = {
   decks: [],
   cardsByDeckId: {},
   activeDeckId: null,
+  activeCardIndex: 0,
 };
 
 const $ = (selector) => document.querySelector(selector);
 
 const deckList = $("#deck-list");
-const dialog = $("#deck-dialog");
-const form = $("#deck-form");
+const deckDialog = $("#deck-dialog");
+const cardDialog = $("#card-dialog");
 const nameInput = $("#deck-name");
-const errorText = $("#deck-error");
+const frontInput = $("#front-input");
+const backInput = $("#back-input");
+const cardEl = $("#card");
 
-let editingDeckId = null; // null means we're creating
+let editingDeckId = null; // null means creating
+let editingCardId = null;
 
 const getActiveDeck = () => state.decks.find((d) => d.id === state.activeDeckId);
+const getCards = () => state.cardsByDeckId[state.activeDeckId] ?? [];
+const getCurrentCard = () => getCards()[state.activeCardIndex];
 
 // ---------- Rendering ----------
 function renderDeckList() {
@@ -24,7 +30,7 @@ function renderDeckList() {
     button.type = "button";
     button.className = "btn deck-btn";
     button.dataset.id = deck.id;
-    button.textContent = deck.name; // textContent prevents HTML injection
+    button.textContent = deck.name;
     if (deck.id === state.activeDeckId) button.setAttribute("aria-current", "true");
     li.append(button);
     return li;
@@ -38,13 +44,46 @@ function renderDeckList() {
   deckList.replaceChildren(...items);
 }
 
+function setFlipped(flipped) {
+  cardEl.classList.toggle("is-flipped", flipped);
+  $("#card-front").setAttribute("aria-hidden", String(flipped));
+  $("#card-back").setAttribute("aria-hidden", String(!flipped));
+}
+
+function resetFlip() {
+  cardEl.classList.add("no-anim"); // don't reveal the next answer mid-animation
+  setFlipped(false);
+  void cardEl.offsetWidth; // force a reflow before restoring the transition
+  cardEl.classList.remove("no-anim");
+}
+
+function renderCard() {
+  const deck = getActiveDeck();
+  const cards = getCards();
+  const card = getCurrentCard();
+  const index = state.activeCardIndex;
+
+  resetFlip();
+  $("#card-front").textContent = card?.front ?? (deck ? "No cards yet" : "Create a deck to start");
+  $("#card-back").textContent = card?.back ?? "";
+  $("#card-counter").textContent = card ? `Card ${index + 1} of ${cards.length}` : "";
+  $("#card-status").textContent = card ? `Front: ${card.front}` : "";
+  $("#card-actions").hidden = !card;
+
+  cardEl.disabled = !card;
+  $("#flip-btn").disabled = !card;
+  $("#prev-btn").disabled = !card || index === 0;
+  $("#next-btn").disabled = !card || index === cards.length - 1;
+}
+
 function renderMain() {
   const deck = getActiveDeck();
   $("#deck-title").textContent = deck ? deck.name : "No deck selected";
   $("#deck-actions").hidden = !deck;
-  document
-    .querySelectorAll(".main .toolbar > :is(input, button), #card, .controls button")
-    .forEach((el) => (el.disabled = !deck));
+  $("#search-input").disabled = !deck;
+  $("#shuffle-btn").disabled = !deck;
+  $("#new-card-btn").disabled = !deck;
+  renderCard();
 }
 
 function render() {
@@ -52,14 +91,18 @@ function render() {
   renderMain();
 }
 
+function setActiveDeck(id) {
+  state.activeDeckId = id;
+  state.activeCardIndex = 0;
+}
+
 // ---------- Deck actions ----------
 function openDeckDialog(deck = null) {
   editingDeckId = deck?.id ?? null;
   $("#deck-dialog-title").textContent = deck ? "Edit Deck" : "New Deck";
   nameInput.value = deck?.name ?? "";
-  errorText.textContent = "";
-  nameInput.removeAttribute("aria-invalid");
-  dialog.showModal();
+  $("#deck-error").textContent = "";
+  deckDialog.showModal();
 }
 
 function saveDeck(event) {
@@ -67,8 +110,7 @@ function saveDeck(event) {
   const name = nameInput.value.trim();
 
   if (!name) {
-    errorText.textContent = "Please enter a deck name.";
-    nameInput.setAttribute("aria-invalid", "true");
+    $("#deck-error").textContent = "Please enter a deck name.";
     nameInput.focus();
     return;
   }
@@ -79,10 +121,10 @@ function saveDeck(event) {
     const deck = { id: crypto.randomUUID(), name, createdAt: Date.now() };
     state.decks.push(deck);
     state.cardsByDeckId[deck.id] = [];
-    state.activeDeckId = deck.id;
+    setActiveDeck(deck.id);
   }
 
-  dialog.close();
+  deckDialog.close();
   render();
 }
 
@@ -92,17 +134,77 @@ function deleteDeck() {
 
   state.decks = state.decks.filter((d) => d.id !== deck.id);
   delete state.cardsByDeckId[deck.id];
-  state.activeDeckId = state.decks[0]?.id ?? null;
+  setActiveDeck(state.decks[0]?.id ?? null);
   render();
   $("#new-deck-btn").focus();
 }
 
-// Keep Tab inside the dialog
+// ---------- Card actions ----------
+function openCardDialog(card = null) {
+  editingCardId = card?.id ?? null;
+  $("#card-dialog-title").textContent = card ? "Edit Card" : "New Card";
+  frontInput.value = card?.front ?? "";
+  backInput.value = card?.back ?? "";
+  $("#card-error").textContent = "";
+  cardDialog.showModal();
+}
+
+function saveCard(event) {
+  event.preventDefault();
+  const front = frontInput.value.trim();
+  const back = backInput.value.trim();
+
+  if (!front || !back) {
+    $("#card-error").textContent = "Please fill in both sides.";
+    (front ? backInput : frontInput).focus();
+    return;
+  }
+
+  const cards = getCards();
+  if (editingCardId) {
+    const card = cards.find((c) => c.id === editingCardId);
+    Object.assign(card, { front, back, updatedAt: Date.now() });
+  } else {
+    cards.push({ id: crypto.randomUUID(), front, back, updatedAt: Date.now() });
+    state.activeCardIndex = cards.length - 1; // show the new card
+  }
+
+  cardDialog.close();
+  renderCard();
+}
+
+function deleteCard() {
+  const card = getCurrentCard();
+  if (!card || !confirm("Delete this card?")) return;
+
+  const cards = getCards();
+  cards.splice(state.activeCardIndex, 1);
+  state.activeCardIndex = Math.max(0, Math.min(state.activeCardIndex, cards.length - 1));
+  renderCard();
+  (cards.length ? cardEl : $("#new-card-btn")).focus();
+}
+
+// ---------- Study ----------
+function flipCard() {
+  const card = getCurrentCard();
+  if (!card) return;
+  const flipped = !cardEl.classList.contains("is-flipped");
+  setFlipped(flipped);
+  $("#card-status").textContent = flipped ? `Back: ${card.back}` : `Front: ${card.front}`;
+}
+
+function goTo(index) {
+  if (index < 0 || index >= getCards().length) return;
+  state.activeCardIndex = index;
+  renderCard();
+}
+
+// ---------- Dialog helpers ----------
 function trapFocus(event) {
   if (event.key !== "Tab") return;
-  const items = [...dialog.querySelectorAll("input, button")];
+  const items = event.currentTarget.querySelectorAll("input, textarea, button");
   const first = items[0];
-  const last = items.at(-1);
+  const last = items[items.length - 1];
 
   if (event.shiftKey && document.activeElement === first) {
     event.preventDefault();
@@ -117,16 +219,38 @@ function trapFocus(event) {
 $("#new-deck-btn").addEventListener("click", () => openDeckDialog());
 $("#edit-deck-btn").addEventListener("click", () => openDeckDialog(getActiveDeck()));
 $("#delete-deck-btn").addEventListener("click", deleteDeck);
-form.addEventListener("submit", saveDeck);
-dialog.addEventListener("keydown", trapFocus);
-dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
+$("#new-card-btn").addEventListener("click", () => openCardDialog());
+$("#edit-card-btn").addEventListener("click", () => openCardDialog(getCurrentCard()));
+$("#delete-card-btn").addEventListener("click", deleteCard);
+$("#deck-form").addEventListener("submit", saveDeck);
+$("#card-form").addEventListener("submit", saveCard);
+
+cardEl.addEventListener("click", flipCard);
+$("#flip-btn").addEventListener("click", flipCard);
+$("#prev-btn").addEventListener("click", () => goTo(state.activeCardIndex - 1));
+$("#next-btn").addEventListener("click", () => goTo(state.activeCardIndex + 1));
+
+for (const dialog of [deckDialog, cardDialog]) {
+  dialog.addEventListener("keydown", trapFocus);
+  dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
+}
+
+// Enter saves; Shift+Enter adds a new line
+for (const textarea of [frontInput, backInput]) {
+  textarea.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      textarea.form.requestSubmit();
+    }
+  });
+}
 
 deckList.addEventListener("click", (event) => {
   const button = event.target.closest(".deck-btn");
   if (!button) return;
-  state.activeDeckId = button.dataset.id;
+  setActiveDeck(button.dataset.id);
   render();
-  deckList.querySelector('[aria-current="true"]').focus(); // re-render drops focus
+  deckList.querySelector('[aria-current="true"]').focus();
 });
 
 render();
