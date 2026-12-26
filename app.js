@@ -19,6 +19,7 @@ let query = "";
 const getActiveDeck = () => state.decks.find((d) => d.id === state.activeDeckId);
 const getCards = () => state.cardsByDeckId[state.activeDeckId] ?? [];
 const getCurrentCard = () => getViewCards()[state.activeCardIndex];
+const setInvalid = (input, invalid) => input.setAttribute("aria-invalid", String(invalid));
 
 // Shuffled and filtered view; never mutates the saved array
 function getViewCards() {
@@ -135,12 +136,14 @@ function openDeckDialog(deck = null) {
   $("#deck-dialog-title").textContent = deck ? "Edit Deck" : "New Deck";
   nameInput.value = deck?.name ?? "";
   $("#deck-error").textContent = "";
+  setInvalid(nameInput, false);
   deckDialog.showModal();
 }
 
 function saveDeck(event) {
   event.preventDefault();
   const name = nameInput.value.trim();
+  setInvalid(nameInput, !name);
 
   if (!name) {
     $("#deck-error").textContent = "Please enter a deck name.";
@@ -181,6 +184,8 @@ function openCardDialog(card = null) {
   frontInput.value = card?.front ?? "";
   backInput.value = card?.back ?? "";
   $("#card-error").textContent = "";
+  setInvalid(frontInput, false);
+  setInvalid(backInput, false);
   cardDialog.showModal();
 }
 
@@ -188,6 +193,8 @@ function saveCard(event) {
   event.preventDefault();
   const front = frontInput.value.trim();
   const back = backInput.value.trim();
+  setInvalid(frontInput, !front);
+  setInvalid(backInput, !back);
 
   if (!front || !back) {
     $("#card-error").textContent = "Please fill in both sides.";
@@ -266,7 +273,7 @@ function handleShortcuts(event) {
   } else if (event.key === "ArrowRight") {
     event.preventDefault();
     goTo(state.activeCardIndex + 1);
-  } else if (event.key === " " && !event.target.closest("button")) {
+  } else if (event.key === " " && !event.target.closest("button, a")) {
     event.preventDefault(); // stop page scroll
     flipCard(); // focused buttons already handle Space themselves
   }

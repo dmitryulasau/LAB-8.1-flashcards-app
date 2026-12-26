@@ -9,6 +9,8 @@
     <script src="app.js" defer></script>
   </head>
   <body>
+    <a class="skip-link" href="#main">Skip to study area</a>
+
     <header class="app-header">
       <h1>Flashcards</h1>
       <button type="button" id="new-deck-btn" class="btn btn-primary">New Deck</button>
@@ -19,7 +21,7 @@
       <ul id="deck-list" class="deck-list"></ul>
     </nav>
 
-    <main class="main">
+    <main id="main" class="main" tabindex="-1">
       <div class="deck-header">
         <h2 id="deck-title">No deck selected</h2>
         <div id="deck-actions" class="deck-actions" hidden>
@@ -38,12 +40,13 @@
 
       <section aria-label="Study card">
         <p id="card-counter" class="card-counter"></p>
-        <button type="button" id="card" class="card">
+        <button type="button" id="card" class="card" aria-describedby="card-hint">
           <span class="card-inner">
             <span class="card-face card-front" id="card-front"></span>
             <span class="card-face card-back" id="card-back" aria-hidden="true"></span>
           </span>
         </button>
+        <p id="card-hint" class="visually-hidden">Press Enter or Space to flip.</p>
         <p id="card-status" class="visually-hidden" aria-live="polite"></p>
         <div id="card-actions" class="card-actions" hidden>
           <button type="button" id="edit-card-btn" class="btn">Edit Card</button>
@@ -59,7 +62,7 @@
     </main>
 
     <footer class="app-footer">
-      <p>Space: flip · ← →: previous / next · Esc: close dialog</p>
+      <p>Space: flip · ← →: previous / next · Enter: save · Esc: close dialog</p>
     </footer>
 
     <dialog id="deck-dialog" aria-labelledby="deck-dialog-title">
