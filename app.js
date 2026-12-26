@@ -1,9 +1,4 @@
-const state = {
-  decks: [],
-  cardsByDeckId: {},
-  activeDeckId: null,
-  activeCardIndex: 0,
-};
+const state = { ...loadState(), activeCardIndex: 0 };
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -13,21 +8,44 @@ const cardDialog = $("#card-dialog");
 const nameInput = $("#deck-name");
 const frontInput = $("#front-input");
 const backInput = $("#back-input");
+const searchInput = $("#search-input");
 const cardEl = $("#card");
 
 let editingDeckId = null; // null means creating
 let editingCardId = null;
 let shuffledIds = null; // null means original order
+let query = "";
 
 const getActiveDeck = () => state.decks.find((d) => d.id === state.activeDeckId);
 const getCards = () => state.cardsByDeckId[state.activeDeckId] ?? [];
 const getCurrentCard = () => getViewCards()[state.activeCardIndex];
 
-// Cards in the order they're shown; never mutates the saved array
+// Shuffled and filtered view; never mutates the saved array
 function getViewCards() {
-  const cards = getCards();
-  if (!shuffledIds) return cards;
-  return shuffledIds.map((id) => cards.find((c) => c.id === id)).filter(Boolean);
+  let cards = getCards();
+  if (shuffledIds) {
+    cards = shuffledIds.map((id) => cards.find((c) => c.id === id)).filter(Boolean);
+  }
+  if (query) {
+    cards = cards.filter((c) => `${c.front}\n${c.back}`.toLowerCase().includes(query));
+  }
+  return cards;
+}
+
+function persist() {
+  if (!saveState(state)) {
+    alert("Your changes could not be saved. Browser storage may be full or blocked.");
+  }
+}
+
+function clampIndex() {
+  const last = getViewCards().length - 1;
+  state.activeCardIndex = Math.max(0, Math.min(state.activeCardIndex, last));
+}
+
+function clearSearch() {
+  searchInput.value = "";
+  query = "";
 }
 
 // ---------- Rendering ----------
@@ -65,17 +83,22 @@ function resetFlip() {
   cardEl.classList.remove("no-anim");
 }
 
+function getEmptyMessage() {
+  if (!getActiveDeck()) return "Create a deck to start";
+  return getCards().length ? "No cards found" : "No cards yet";
+}
+
 function renderCard() {
-  const deck = getActiveDeck();
   const cards = getViewCards();
   const card = getCurrentCard();
   const index = state.activeCardIndex;
 
   resetFlip();
-  $("#card-front").textContent = card?.front ?? (deck ? "No cards yet" : "Create a deck to start");
+  $("#card-front").textContent = card?.front ?? getEmptyMessage();
   $("#card-back").textContent = card?.back ?? "";
   $("#card-counter").textContent = card ? `Card ${index + 1} of ${cards.length}` : "";
   $("#card-status").textContent = card ? `Front: ${card.front}` : "";
+  $("#match-count").textContent = query ? `${cards.length} of ${getCards().length} cards match` : "";
   $("#card-actions").hidden = !card;
 
   cardEl.disabled = !card;
@@ -89,7 +112,7 @@ function renderMain() {
   const deck = getActiveDeck();
   $("#deck-title").textContent = deck ? deck.name : "No deck selected";
   $("#deck-actions").hidden = !deck;
-  $("#search-input").disabled = !deck;
+  searchInput.disabled = !deck;
   $("#new-card-btn").disabled = !deck;
   renderCard();
 }
@@ -103,6 +126,7 @@ function setActiveDeck(id) {
   state.activeDeckId = id;
   state.activeCardIndex = 0;
   shuffledIds = null;
+  clearSearch();
 }
 
 // ---------- Deck actions ----------
@@ -135,6 +159,7 @@ function saveDeck(event) {
 
   deckDialog.close();
   render();
+  persist();
 }
 
 function deleteDeck() {
@@ -145,6 +170,7 @@ function deleteDeck() {
   delete state.cardsByDeckId[deck.id];
   setActiveDeck(state.decks[0]?.id ?? null);
   render();
+  persist();
   $("#new-deck-btn").focus();
 }
 
@@ -173,15 +199,18 @@ function saveCard(event) {
   if (editingCardId) {
     const card = cards.find((c) => c.id === editingCardId);
     Object.assign(card, { front, back, updatedAt: Date.now() });
+    clampIndex(); // the edited card may no longer match the search
   } else {
     const card = { id: crypto.randomUUID(), front, back, updatedAt: Date.now() };
     cards.push(card);
     shuffledIds?.push(card.id);
-    state.activeCardIndex = getViewCards().length - 1; // show the new card
+    clearSearch(); // make sure the new card is visible
+    state.activeCardIndex = getViewCards().length - 1;
   }
 
   cardDialog.close();
   renderCard();
+  persist();
 }
 
 function deleteCard() {
@@ -190,10 +219,10 @@ function deleteCard() {
 
   // delete by id: the view position may differ from the saved position
   state.cardsByDeckId[state.activeDeckId] = getCards().filter((c) => c.id !== card.id);
-  const count = getViewCards().length;
-  state.activeCardIndex = Math.max(0, Math.min(state.activeCardIndex, count - 1));
+  clampIndex();
   renderCard();
-  (count ? cardEl : $("#new-card-btn")).focus();
+  persist();
+  (getCurrentCard() ? cardEl : $("#new-card-btn")).focus();
 }
 
 // ---------- Study ----------
@@ -243,7 +272,21 @@ function handleShortcuts(event) {
   }
 }
 
-// ---------- Dialog helpers ----------
+// ---------- Helpers ----------
+function debounce(fn, delay) {
+  let timer;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), delay);
+  };
+}
+
+function applySearch() {
+  query = searchInput.value.trim().toLowerCase();
+  state.activeCardIndex = 0;
+  renderCard();
+}
+
 function trapFocus(event) {
   if (event.key !== "Tab") return;
   const items = event.currentTarget.querySelectorAll("input, textarea, button");
@@ -274,6 +317,7 @@ $("#flip-btn").addEventListener("click", flipCard);
 $("#prev-btn").addEventListener("click", () => goTo(state.activeCardIndex - 1));
 $("#next-btn").addEventListener("click", () => goTo(state.activeCardIndex + 1));
 $("#shuffle-btn").addEventListener("click", shuffleCards);
+searchInput.addEventListener("input", debounce(applySearch, 300));
 document.addEventListener("keydown", handleShortcuts);
 
 for (const dialog of [deckDialog, cardDialog]) {
@@ -296,6 +340,7 @@ deckList.addEventListener("click", (event) => {
   if (!button) return;
   setActiveDeck(button.dataset.id);
   render();
+  persist();
   deckList.querySelector('[aria-current="true"]').focus();
 });
 

@@ -4,8 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Flashcards</title>
-    <link rel="stylesheet" href="./styles.css" />
-    <script src="./app.js" defer></script>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="storage.js" defer></script>
+    <script src="app.js" defer></script>
   </head>
   <body>
     <header class="app-header">
@@ -33,6 +34,7 @@
         <button type="button" id="shuffle-btn" class="btn">Shuffle</button>
         <button type="button" id="new-card-btn" class="btn btn-primary">New Card</button>
       </div>
+      <p id="match-count" role="status"></p>
 
       <section aria-label="Study card">
         <p id="card-counter" class="card-counter"></p>
