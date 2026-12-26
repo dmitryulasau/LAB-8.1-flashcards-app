@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Flashcards</title>
-    <link rel="stylesheet" href="styles.css" />
-    <script src="app.js" defer></script>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./app.js" defer></script>
   </head>
   <body>
     <header class="app-header">
@@ -19,7 +19,13 @@
     </nav>
 
     <main class="main">
-      <h2 id="deck-title">No deck selected</h2>
+      <div class="deck-header">
+        <h2 id="deck-title">No deck selected</h2>
+        <div id="deck-actions" class="deck-actions" hidden>
+          <button type="button" id="edit-deck-btn" class="btn">Edit Deck</button>
+          <button type="button" id="delete-deck-btn" class="btn">Delete Deck</button>
+        </div>
+      </div>
 
       <div class="toolbar">
         <label for="search-input" class="visually-hidden">Search cards</label>
@@ -47,5 +53,18 @@
     <footer class="app-footer">
       <p>Space: flip · ← →: previous / next · Esc: close dialog</p>
     </footer>
+
+    <dialog id="deck-dialog" aria-labelledby="deck-dialog-title">
+      <form id="deck-form" novalidate>
+        <h2 id="deck-dialog-title">New Deck</h2>
+        <label for="deck-name">Deck name</label>
+        <input type="text" id="deck-name" maxlength="60" autocomplete="off" aria-describedby="deck-error" autofocus />
+        <p id="deck-error" class="error" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" class="btn" data-close>Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </dialog>
   </body>
 </html>
