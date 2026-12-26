@@ -17,10 +17,18 @@ const cardEl = $("#card");
 
 let editingDeckId = null; // null means creating
 let editingCardId = null;
+let shuffledIds = null; // null means original order
 
 const getActiveDeck = () => state.decks.find((d) => d.id === state.activeDeckId);
 const getCards = () => state.cardsByDeckId[state.activeDeckId] ?? [];
-const getCurrentCard = () => getCards()[state.activeCardIndex];
+const getCurrentCard = () => getViewCards()[state.activeCardIndex];
+
+// Cards in the order they're shown; never mutates the saved array
+function getViewCards() {
+  const cards = getCards();
+  if (!shuffledIds) return cards;
+  return shuffledIds.map((id) => cards.find((c) => c.id === id)).filter(Boolean);
+}
 
 // ---------- Rendering ----------
 function renderDeckList() {
@@ -59,7 +67,7 @@ function resetFlip() {
 
 function renderCard() {
   const deck = getActiveDeck();
-  const cards = getCards();
+  const cards = getViewCards();
   const card = getCurrentCard();
   const index = state.activeCardIndex;
 
@@ -74,6 +82,7 @@ function renderCard() {
   $("#flip-btn").disabled = !card;
   $("#prev-btn").disabled = !card || index === 0;
   $("#next-btn").disabled = !card || index === cards.length - 1;
+  $("#shuffle-btn").disabled = cards.length < 2;
 }
 
 function renderMain() {
@@ -81,7 +90,6 @@ function renderMain() {
   $("#deck-title").textContent = deck ? deck.name : "No deck selected";
   $("#deck-actions").hidden = !deck;
   $("#search-input").disabled = !deck;
-  $("#shuffle-btn").disabled = !deck;
   $("#new-card-btn").disabled = !deck;
   renderCard();
 }
@@ -94,6 +102,7 @@ function render() {
 function setActiveDeck(id) {
   state.activeDeckId = id;
   state.activeCardIndex = 0;
+  shuffledIds = null;
 }
 
 // ---------- Deck actions ----------
@@ -165,8 +174,10 @@ function saveCard(event) {
     const card = cards.find((c) => c.id === editingCardId);
     Object.assign(card, { front, back, updatedAt: Date.now() });
   } else {
-    cards.push({ id: crypto.randomUUID(), front, back, updatedAt: Date.now() });
-    state.activeCardIndex = cards.length - 1; // show the new card
+    const card = { id: crypto.randomUUID(), front, back, updatedAt: Date.now() };
+    cards.push(card);
+    shuffledIds?.push(card.id);
+    state.activeCardIndex = getViewCards().length - 1; // show the new card
   }
 
   cardDialog.close();
@@ -177,11 +188,12 @@ function deleteCard() {
   const card = getCurrentCard();
   if (!card || !confirm("Delete this card?")) return;
 
-  const cards = getCards();
-  cards.splice(state.activeCardIndex, 1);
-  state.activeCardIndex = Math.max(0, Math.min(state.activeCardIndex, cards.length - 1));
+  // delete by id: the view position may differ from the saved position
+  state.cardsByDeckId[state.activeDeckId] = getCards().filter((c) => c.id !== card.id);
+  const count = getViewCards().length;
+  state.activeCardIndex = Math.max(0, Math.min(state.activeCardIndex, count - 1));
   renderCard();
-  (cards.length ? cardEl : $("#new-card-btn")).focus();
+  (count ? cardEl : $("#new-card-btn")).focus();
 }
 
 // ---------- Study ----------
@@ -194,9 +206,41 @@ function flipCard() {
 }
 
 function goTo(index) {
-  if (index < 0 || index >= getCards().length) return;
+  if (index < 0 || index >= getViewCards().length) return;
+  const focused = document.activeElement;
   state.activeCardIndex = index;
   renderCard();
+  if (focused?.disabled) cardEl.focus(); // don't lose focus at either end
+}
+
+function shuffleCards() {
+  const ids = getCards().map((c) => c.id);
+  for (let i = ids.length - 1; i > 0; i--) {
+    // Fisher-Yates
+    const j = Math.floor(Math.random() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  shuffledIds = ids;
+  state.activeCardIndex = 0;
+  renderCard();
+  $("#card-status").textContent = `Cards shuffled. Front: ${getCurrentCard().front}`;
+}
+
+function handleShortcuts(event) {
+  if (document.querySelector("dialog[open]")) return;
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target.closest("input, textarea")) return;
+
+  if (event.key === "ArrowLeft") {
+    event.preventDefault();
+    goTo(state.activeCardIndex - 1);
+  } else if (event.key === "ArrowRight") {
+    event.preventDefault();
+    goTo(state.activeCardIndex + 1);
+  } else if (event.key === " " && !event.target.closest("button")) {
+    event.preventDefault(); // stop page scroll
+    flipCard(); // focused buttons already handle Space themselves
+  }
 }
 
 // ---------- Dialog helpers ----------
@@ -229,6 +273,8 @@ cardEl.addEventListener("click", flipCard);
 $("#flip-btn").addEventListener("click", flipCard);
 $("#prev-btn").addEventListener("click", () => goTo(state.activeCardIndex - 1));
 $("#next-btn").addEventListener("click", () => goTo(state.activeCardIndex + 1));
+$("#shuffle-btn").addEventListener("click", shuffleCards);
+document.addEventListener("keydown", handleShortcuts);
 
 for (const dialog of [deckDialog, cardDialog]) {
   dialog.addEventListener("keydown", trapFocus);
