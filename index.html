@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Flashcards</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="app-header">
+      <h1>Flashcards</h1>
+      <button type="button" id="new-deck-btn" class="btn btn-primary">New Deck</button>
+    </header>
+
+    <nav class="sidebar" aria-label="Decks">
+      <h2>Decks</h2>
+      <ul id="deck-list" class="deck-list"></ul>
+    </nav>
+
+    <main class="main">
+      <h2 id="deck-title">No deck selected</h2>
+
+      <div class="toolbar">
+        <label for="search-input" class="visually-hidden">Search cards</label>
+        <input type="search" id="search-input" placeholder="Search cards…" />
+        <button type="button" id="shuffle-btn" class="btn">Shuffle</button>
+        <button type="button" id="new-card-btn" class="btn btn-primary">New Card</button>
+      </div>
+
+      <section aria-label="Study card">
+        <button type="button" id="card" class="card">
+          <span class="card-inner">
+            <span class="card-face card-front" id="card-front">Front</span>
+            <span class="card-face card-back" id="card-back" aria-hidden="true">Back</span>
+          </span>
+        </button>
+      </section>
+
+      <div class="controls">
+        <button type="button" id="prev-btn" class="btn">Previous</button>
+        <button type="button" id="flip-btn" class="btn">Flip</button>
+        <button type="button" id="next-btn" class="btn">Next</button>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <p>Space: flip · ← →: previous / next · Esc: close dialog</p>
+    </footer>
+  </body>
+</html>
