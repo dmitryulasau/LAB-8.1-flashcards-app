@@ -1,4 +1,5 @@
-const state = { ...loadState(), activeCardIndex: 0 };
+const state = { ...addBuiltInDecks(loadState()), activeCardIndex: 0 };
+saveState(state);
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => document.querySelectorAll(selector);
@@ -288,7 +289,9 @@ function saveDeck(event) {
 
 function deleteDeck() {
   const deck = getActiveDeck();
-  if (!deck || !confirm(`Delete "${deck.name}" and all its cards?`)) return;
+  if (!deck) return;
+  const note = deck.id.startsWith("builtin-") ? "\nThis built-in deck returns when you reload." : "";
+  if (!confirm(`Delete "${deck.name}" and all its cards?${note}`)) return;
 
   state.decks = state.decks.filter((d) => d.id !== deck.id);
   delete state.cardsByDeckId[deck.id];
@@ -344,7 +347,9 @@ function saveCard(event) {
 
 function deleteCard() {
   const card = getCurrentCard();
-  if (!card || !confirm("Delete this card?")) return;
+  if (!card) return;
+  const note = card.id.startsWith("builtin-") ? "\nThis built-in card returns when you reload." : "";
+  if (!confirm(`Delete this card?${note}`)) return;
 
   // delete by id: the view position may differ from the saved position
   state.cardsByDeckId[state.activeDeckId] = getCards().filter((c) => c.id !== card.id);
